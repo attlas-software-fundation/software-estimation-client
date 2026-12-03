@@ -1,36 +1,57 @@
-# Software Estimation Client
+# Stride Client
 
-Cliente Next.js para estimar software. Auth y usuarios hablan con la API real (`software-estimation-api`).
+Frontend web de **Stride** (Intecx), plataforma de estimación ágil de software, gestión de backlog, costos por perfil técnico, análisis de riesgos con IA y reportes ejecutivos. Construido con Next.js (App Router) y conectado íntegramente a `software-estimation-api`.
 
-## Entornos
+---
 
-| Archivo             | Uso                                |
-| ------------------- | ---------------------------------- |
-| `.env.dev`          | Local (`npm run dev`)              |
-| `.env.prod.example` | Plantilla para producción / Vercel |
+## Stack tecnológico
 
-Variable: `NEXT_PUBLIC_API_BASE_URL`
+- **Framework:** Next.js `16.3.2` (App Router, `output: "standalone"`) + React `19.2.8` + TypeScript
+- **UI y estilos:** Tailwind CSS v4 + shadcn / Base UI (`@base-ui/react`) + Lucide Icons
+- **Estado, formularios y tablas:** TanStack Query v5, TanStack Form, TanStack Table v9 y Zod v4
+- **Visualización:** Recharts `3.8.0` (Dashboard ejecutivo)
 
-En **Vercel** → Environment Variables → Production:
+---
 
-```
-NEXT_PUBLIC_API_BASE_URL=https://tu-api.ejemplo.com
-```
+## Requisitos y variables de entorno
 
-Luego redeploy. CORS del backend debe incluir el dominio del front.
+- **Node.js:** `22` o superior (`npm`)
+- **Variable requerida:** `NEXT_PUBLIC_API_BASE_URL`
 
-## Arranque
+| Entorno          | Configuración                                                                          |
+| ---------------- | -------------------------------------------------------------------------------------- |
+| Desarrollo local | `.env.dev` o `.env.local` con `NEXT_PUBLIC_API_BASE_URL=http://localhost:8080`         |
+| Producción (VPS) | Inyectada en tiempo de build desde **GitHub Secrets** (`https://stride.intecx.com.pe`) |
+
+---
+
+## Arranque y scripts
 
 ```bash
 npm install
 npm run dev
 ```
 
-Backend en `:8080`. Front en [http://localhost:3000](http://localhost:3000).
+Aplicación disponible en [http://localhost:3000](http://localhost:3000) (requiere `software-estimation-api` corriendo en `:8080`).
 
-## Usuario inicial
+| Script                                    | Descripción                              |
+| ----------------------------------------- | ---------------------------------------- |
+| `npm run dev`                             | Servidor de desarrollo                   |
+| `npm run build`                           | Compilación de producción (`standalone`) |
+| `npm run start`                           | Ejecuta el build de producción           |
+| `npm run lint`                            | Análisis estático con ESLint             |
+| `npm run format` / `npm run format:check` | Formateo y verificación con Prettier     |
 
-Viene del seed de la API (Flyway `V2__seed.sql`):
+---
+
+## Autenticación y acceso inicial
+
+- **Login:** `POST /api/v1/auth/login` (retorna JWT _access_ + _refresh_ y permisos del usuario).
+- **Sesión:** El cliente envía `Authorization: Bearer <token>` y renueva automáticamente con `POST /api/v1/auth/refresh-token` al expirar.
+- **Cierre de sesión:** `POST /api/v1/auth/logout` (invalida tokens en servidor).
+- **Recuperación de contraseña (OTP):** Flujo `/forgot-password` → `/forgot-password/verify` → `/forgot-password/reset` con código de 6 dígitos enviado por correo.
+
+Usuario inicial creado por el seed de la API (`V2__seed.sql`):
 
 | Campo      | Valor                    |
 | ---------- | ------------------------ |
@@ -38,56 +59,68 @@ Viene del seed de la API (Flyway `V2__seed.sql`):
 | Contraseña | `admin123`               |
 | Rol        | Administrador            |
 
-Si tenías datos mock viejos en el navegador, limpia `localStorage` de `localhost:3000` y recarga.
+---
 
-## Autenticación
+## Rutas y módulos principales
 
-- Login: `POST /api/v1/auth/login` → JWT access + refresh.
-- El cliente guarda tokens en `localStorage` y envía `Authorization: Bearer <token>`.
-- Si el access expira, renueva con `POST /api/v1/auth/refresh-token`.
-- Logout: `POST /api/v1/auth/logout` (invalida tokens en el servidor).
-- Permisos: vienen en la respuesta de login/refresh y se usan para menús y rutas.
+### Autenticación (`/`)
 
-## Rutas
+- `/login` — Inicio de sesión
+- `/forgot-password`, `/forgot-password/verify`, `/forgot-password/reset` — Recuperación de contraseña con OTP
 
-| Ruta                      | Qué hace                |
-| ------------------------- | ----------------------- |
-| `/login`                  | Iniciar sesión          |
-| `/forgot-password`        | Pedir código OTP        |
-| `/forgot-password/verify` | Ingresar el código      |
-| `/forgot-password/reset`  | Nueva contraseña        |
-| `/users`                  | Listado (20 por página) |
-| `/users/new`              | Crear usuario           |
-| `/users/[userId]/edit`    | Editar usuario          |
-| `/profile`                | Mi perfil y avatar      |
+### Aplicación protegida
 
-## Reset de contraseña (OTP)
+- `/dashboard` — Dashboard ejecutivo con métricas globales y gráficos
+- `/projects` — Listado, búsqueda, filtros y creación de proyectos
+- `/projects/new` — Registro de nuevo proyecto
+- `/projects/[projectId]` — Detalle del proyecto
+- `/projects/[projectId]/edit` — Edición general y transiciones de estado
+- `/projects/[projectId]/backlog` — Historias de usuario (`HU-XXX`), tareas, drag & drop y asignación de perfiles
+- `/projects/[projectId]/estimation` — Configuración de sprint, story points, horas por tarea y cálculo de tiempo
+- `/projects/[projectId]/costs` — Desglose de costos por perfil técnico y tarea
+- `/projects/[projectId]/risks` — Nivel de riesgo, contingencia y predicción asistida por IA
+- `/projects/[projectId]/reports` — Snapshots de estimación e historial con exportación a PDF
+- `/projects/[projectId]/history` — Historial cronológico de cambios de estado
+- `/profiles` — Gestión de perfiles técnicos y Costo Estándar por Hora (CER)
+- `/reports` — Reportes globales de proyectos y exportación a Excel
+- `/users`, `/users/new`, `/users/[userId]/edit` — Administración de usuarios e invitaciones OTP
+- `/profile` — Perfil del usuario autenticado y avatar
 
-1. En `/login` entra a **Olvidé mi contraseña**.
-2. Usa un correo que exista.
-3. Revisa el correo: la API envía un código de 6 dígitos (10 minutos).
-4. Verifica el código y define una clave nueva (mínimo 8 caracteres, con letra y número).
-5. Vuelve a `/login`.
+---
 
-Al crear un usuario, la API envía una invitación OTP al correo para que active su cuenta (no se define contraseña en el formulario de alta).
+## Estructura del proyecto
 
-## Checklist manual
+```text
+src/
+├── app/            # Rutas App Router ((auth) y (protected)) y estilos globales
+├── components/     # Componentes compartidos, layout, navegación y UI base
+├── enumeration/    # Enumeraciones tipadas sincronizadas con la API
+├── features/       # Módulos por dominio (auth, dashboard, projects, stories, estimates, costs, risks, reports, profiles, users)
+├── hooks/          # Hooks reutilizables
+├── lib/            # Cliente HTTP (apiClient), utilidades de formato, fechas y paginación
+└── types/          # Tipos globales de API
+```
 
-1. Backend arriba en `:8080` y `NEXT_PUBLIC_API_BASE_URL` correcto.
-2. Login con clave mala → toast de error.
-3. Login con el admin → entra a proyectos.
-4. Olvidé mi contraseña → código por correo → nueva clave → login.
-5. `/users` → listar, filtrar, crear (sin contraseña), editar, activar/desactivar, eliminar.
-6. Avatar en `/profile` (JPG/PNG, máx. 2MB).
+---
 
-## Datos locales
+## Despliegue y CI/CD
 
-Claves en `localStorage` (sesión y tokens; el resto sigue mockeado por ahora):
+El workflow [ci-cd.yml](.github/workflows/ci-cd.yml) se ejecuta automáticamente al hacer `push` a `main`:
 
-- `software-estimation:session`
-- `software-estimation:auth-tokens`
+1. **Lint y compilación:** `npm ci`, `npm run lint` y `npm run build` con `NEXT_PUBLIC_API_BASE_URL`.
+2. **Seguridad:** Análisis estático con **CodeQL v4** (`javascript-typescript`).
+3. **Imagen Docker:** Build multi-stage (`Dockerfile`) y publicación en GitHub Container Registry (`ghcr.io`).
+4. **Despliegue en VPS:** Vía SSH en la red Docker `stride-net` (contenedor `stride-client`, puerto interno `3000` mapeado a `127.0.0.1:3002` detrás de Nginx en `https://stride.intecx.com.pe`).
 
-## Docs
+### Secrets requeridos en GitHub
 
-- Usuarios: `docs/users.md`
-- Convenciones del agente: `AGENTS.md`
+- `NEXT_PUBLIC_API_BASE_URL`
+- `SSH_HOST`, `SSH_USER`, `SSH_PRIVATE_KEY`
+- `GHCR_TOKEN`
+
+---
+
+## Documentación adicional
+
+- Gestión de usuarios: [docs/users.md](docs/users.md)
+- Convenciones del proyecto: [AGENTS.md](AGENTS.md)
